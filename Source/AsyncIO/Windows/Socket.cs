@@ -137,6 +137,10 @@ namespace AsyncIO.Windows
             }
         }
 
+        public override EndPoint LocalEndPointEx => LocalEndPoint;
+
+        public override EndPoint RemoteEndPointEx => RemoteEndPoint;
+
         private void InitSocket()
         {
             Handle = UnsafeMethods.WSASocket(AddressFamily, SocketType, ProtocolType,
@@ -375,15 +379,23 @@ namespace AsyncIO.Windows
             throw new SocketException();
         }
 
-        public override void Bind(IPEndPoint localEndPoint)
+        public override void Bind(EndPoint localEndPoint)
         {
+            if (localEndPoint == null)
+                throw new ArgumentNullException(nameof(localEndPoint));
+
+            var ipEndPoint = localEndPoint as IPEndPoint;
+            if (ipEndPoint == null)
+                throw new NotSupportedException(
+                    "Windows AsyncIO IOCP implementation only supports IPEndPoint. For Unix domain sockets, use AsyncSocket.Create with AddressFamily.Unix, which routes to the NativeSocket backend on all platforms.");
+
             if (m_boundAddress != null)
             {
                 m_boundAddress.Dispose();
                 m_boundAddress = null;
             }
 
-            m_boundAddress = new SocketAddress(localEndPoint.Address, localEndPoint.Port);
+            m_boundAddress = new SocketAddress(ipEndPoint.Address, ipEndPoint.Port);
 
             // Accoring MSDN bind returns 0 if succeeded
             // and SOCKET_ERROR otherwise
@@ -404,8 +416,16 @@ namespace AsyncIO.Windows
             m_listener = new Listener(this);
         }
 
-        public override void Connect(IPEndPoint endPoint)
+        public override void Connect(EndPoint remoteEndPoint)
         {
+            if (remoteEndPoint == null)
+                throw new ArgumentNullException(nameof(remoteEndPoint));
+
+            var endPoint = remoteEndPoint as IPEndPoint;
+            if (endPoint == null)
+                throw new NotSupportedException(
+                    "Windows AsyncIO IOCP implementation only supports IPEndPoint. For Unix domain sockets, use AsyncSocket.Create with AddressFamily.Unix, which routes to the NativeSocket backend on all platforms.");
+
             if (m_remoteAddress != null)
             {
                 m_remoteAddress.Dispose();

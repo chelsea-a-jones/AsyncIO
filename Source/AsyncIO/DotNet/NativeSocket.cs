@@ -40,15 +40,37 @@ namespace AsyncIO.DotNet
             m_outSocketAsyncEventArgs.Completed += OnAsyncCompleted;
         }
 
-        public override System.Net.IPEndPoint LocalEndPoint
+        public override IPEndPoint LocalEndPoint
         {
-            get { return (IPEndPoint)m_socket.LocalEndPoint; }
+            get
+            {
+                var ep = m_socket.LocalEndPoint;
+                if (ep == null)
+                    throw new InvalidOperationException("Socket is not bound; LocalEndPoint is unavailable.");
+                if (ep is IPEndPoint ip)
+                    return ip;
+                throw new InvalidOperationException(
+                    "Endpoint is not an IPEndPoint (e.g. Unix domain socket); use LocalEndPointEx instead.");
+            }
         }
 
         public override IPEndPoint RemoteEndPoint
         {
-            get { return (IPEndPoint)m_socket.RemoteEndPoint; }
+            get
+            {
+                var ep = m_socket.RemoteEndPoint;
+                if (ep == null)
+                    throw new InvalidOperationException("Socket is not connected; RemoteEndPoint is unavailable.");
+                if (ep is IPEndPoint ip)
+                    return ip;
+                throw new InvalidOperationException(
+                    "Endpoint is not an IPEndPoint (e.g. Unix domain socket); use RemoteEndPointEx instead.");
+            }
         }
+
+        public override EndPoint LocalEndPointEx => m_socket.LocalEndPoint;
+
+        public override EndPoint RemoteEndPointEx => m_socket.RemoteEndPoint;
 
         private void OnAsyncCompleted(object sender, SocketAsyncEventArgs e)
         {
@@ -141,8 +163,10 @@ namespace AsyncIO.DotNet
             }
         }
 
-        public override void Bind(System.Net.IPEndPoint localEndPoint)
+        public override void Bind(EndPoint localEndPoint)
         {
+            if (localEndPoint == null)
+                throw new ArgumentNullException(nameof(localEndPoint));
             m_socket.Bind(localEndPoint);
         }
 
@@ -151,8 +175,11 @@ namespace AsyncIO.DotNet
             m_socket.Listen(backlog);
         }
 
-        public override void Connect(System.Net.IPEndPoint endPoint)
+        public override void Connect(EndPoint endPoint)
         {
+            if (endPoint == null)
+                throw new ArgumentNullException(nameof(endPoint));
+
             m_outSocketAsyncEventArgs.RemoteEndPoint = endPoint;
 
             if (!m_socket.ConnectAsync(m_outSocketAsyncEventArgs))

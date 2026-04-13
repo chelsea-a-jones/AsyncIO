@@ -26,6 +26,10 @@ namespace AsyncIO
 
         public static AsyncSocket Create(AddressFamily addressFamily, SocketType socketType, ProtocolType protocolType)
         {
+            // AF_UNIX uses System.Net.Sockets (NativeSocket). The Windows IOCP implementation only supports IP endpoints.
+            if (addressFamily == AddressFamily.Unix)
+                return new NativeSocket(addressFamily, socketType, protocolType);
+
 #if NETSTANDARD1_3
             if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))                
 #else
@@ -59,6 +63,20 @@ namespace AsyncIO
         public abstract IPEndPoint LocalEndPoint { get; }
 
         public abstract IPEndPoint RemoteEndPoint { get; }
+
+        /// <summary>
+        /// Local endpoint as <see cref="EndPoint"/> (including Unix domain sockets).
+        /// For IP-only sockets this matches <see cref="LocalEndPoint"/>.
+        /// Returns <c>null</c> if the socket has not yet been bound.
+        /// </summary>
+        public abstract EndPoint LocalEndPointEx { get; }
+
+        /// <summary>
+        /// Remote endpoint as <see cref="EndPoint"/> (including Unix domain sockets).
+        /// For IP-only sockets this matches <see cref="RemoteEndPoint"/>.
+        /// Returns <c>null</c> if the socket is not connected.
+        /// </summary>
+        public abstract EndPoint RemoteEndPointEx { get; }
 
         public bool NoDelay
         {
@@ -224,11 +242,25 @@ namespace AsyncIO
 
         public abstract void Dispose();
          
-        public abstract void Bind(IPEndPoint localEndPoint);
+        public abstract void Bind(EndPoint localEndPoint);
+
+        public void Bind(IPEndPoint localEndPoint)
+        {
+            if (localEndPoint == null)
+                throw new ArgumentNullException(nameof(localEndPoint));
+            Bind((EndPoint)localEndPoint);
+        }
 
         public abstract void Listen(int backlog);
 
-        public abstract void Connect(IPEndPoint endPoint);
+        public abstract void Connect(EndPoint remoteEndPoint);
+
+        public void Connect(IPEndPoint endPoint)
+        {
+            if (endPoint == null)
+                throw new ArgumentNullException(nameof(endPoint));
+            Connect((EndPoint)endPoint);
+        }
 
         [Obsolete("Use Accept without parameter and GetAcceptedSocket")]
         public abstract void Accept(AsyncSocket socket);
